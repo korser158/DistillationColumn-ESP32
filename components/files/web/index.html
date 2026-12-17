@@ -1,0 +1,2260 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    
+    <title>Спиртовой завод ESP32</title>
+    <style type="text/css">
+/* CSS переменные для тёмной темы */
+:root {
+    --bg-primary: #1a1a1a;
+    --bg-secondary: #2d2d2d;
+    --bg-card: #3a3a3a;
+    --bg-hover: #4a4a4a;
+    
+    --text-primary: #ffffff;
+    --text-secondary: #b0b0b0;
+    --text-disabled: #666666;
+    
+    --accent-blue: #3498db;
+    --accent-green: #2ecc71;
+    --accent-red: #e74c3c;
+    --accent-yellow: #f1c40f;
+    --accent-orange: #e67e22;
+    
+    --border-color: #444444;
+    --shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+}
+/* Базовый сброс */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    padding-top: 50px;
+    height: 100vh;
+    overflow-x: hidden;
+}
+/* Меню вкладок - только иконки */
+.tabs {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: var(--bg-secondary);
+    display: flex;
+    border-bottom: 1px solid var(--border-color);
+    z-index: 100;
+    height: 50px;
+}
+.tab-btn {
+    flex: 1;
+    border: none;
+    background: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    font-size: 20px;
+    transition: all 0.2s;
+    padding: 8px 0;
+}
+.tab-btn.active {
+    color: var(--accent-blue);
+    background: rgba(52, 152, 219, 0.1);
+    border-bottom: 2px solid var(--accent-blue);
+}
+/* Контент вкладок */
+.tab-content {
+    display: none;
+    padding: 10px;
+}
+
+.tab-content.active {
+    display: block;
+}
+.tab-btn:active {
+    background: var(--bg-hover);
+}
+/* Стили для индикатора связи */
+.connection-status {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 6px 10px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    justify-content: space-between;
+}
+.connection-status div {
+    display: flex;
+    gap: 8px;
+}
+.status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: var(--accent-red);
+    transition: background-color 0.3s;
+}
+.status-dot.connected {
+    background-color: var(--accent-green);
+    animation: pulse 2s infinite;
+}
+.status-dot.disconnected {
+    background-color: var(--accent-red);
+}
+.status-dot.slow {
+    background-color: var(--accent-yellow);
+}
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+#connection-text {
+    flex: 1;
+    color: var(--text-secondary);
+}
+/* Состояния на вкладке Инфо */
+.state {
+    display: none;
+    margin-bottom: 15px;
+}
+.state.active {
+    display: block;
+}
+/* Кнопки выбора программы - в строку */
+.program-buttons {
+    display: flex;
+    gap: 8px;
+    margin: 5px 0;
+}
+.program-btn {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 5px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: all 0.2s;
+    font-size: 24px;
+    color: var(--accent-blue);
+    font-weight: bold;
+}
+/* Информация о запущенной программе */
+.program-info {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    border: 1px solid var(--accent-green);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+}
+.program-details {
+    flex: 1;
+}
+.info-line {
+    margin-bottom: 5px;
+}
+.info-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 1px;
+}
+.info-value {
+    display: block;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.stage-timer {
+    display: inline-block;
+    background: rgba(46, 204, 113, 0.1);
+    padding: 3px 8px;
+    border-radius: 10px;
+    margin-top: 3px;
+    font-family: 'Courier New', monospace;
+}
+#timer-value {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--accent-green);
+}
+.reset-delay-btn {
+    background: rgba(255, 0, 0, 0.1);
+    border: 1px solid rgba(255, 0, 0, 0.3);
+    border-radius: 4px;
+    color: #ff0000;
+    font-size: 12px;
+    font-weight: bold;
+    margin-left: 8px;
+    padding: 2px 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.reset-delay-btn:hover {
+    background: rgba(255, 0, 0, 0.2);
+}
+.stop-btn {
+    background: var(--accent-red);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    padding: 10px 5px;
+    font-size: 30px;
+    cursor: pointer;
+    writing-mode: vertical-rl;
+}
+/* Сетка температур 2x2 */
+.data-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 15px 0;
+}
+.data-item {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    text-align: center;
+    border: 1px solid var(--border-color);
+}
+.data-label {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.data-value {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+.data-value.error {
+    color: var(--accent-red);
+    animation: pulse 1s infinite;
+}
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+}
+/* Модальное окно */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+}
+.modal.active {
+    display: flex;
+}
+.modal-content {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    width: 100%;
+    max-width: 280px;
+    border: 1px solid var(--border-color);
+    box-shadow: var(--shadow);
+}
+.modal-content p {
+    margin-bottom: 20px;
+    color: var(--text-primary);
+    text-align: center;
+    font-size: 16px;
+    line-height: 1.4;
+}
+.modal-buttons {
+    display: flex;
+    gap: 10px;
+}
+.modal-btn {
+    flex: 1;
+    padding: 12px;
+    border: none;
+    border-radius: var(--radius-md);
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.modal-btn.cancel {
+    background: var(--bg-card);
+    color: var(--text-primary);
+}
+.modal-btn.confirm {
+    background: var(--accent-red);
+    color: white;
+}
+/* Стили для индикаторов тэнов */
+.heaters-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin: 15px 0;
+    background: var(--bg-secondary);
+    border-radius: var(--border-radius);
+    padding: 15px;
+}
+.heater-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+.heater-label {
+    font-size: 0.9em;
+    color: var(--text-secondary);
+    text-align: center;
+}
+.heater-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.indicator-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background-color: var(--status-error);
+    transition: all 0.3s ease;
+}
+.indicator-dot.active {
+    background-color: var(--status-success);
+    box-shadow: 0 0 10px var(--status-success);
+}
+.heater-status {
+    font-size: 0.9em;
+    font-weight: bold;
+}
+.heater-mode {
+    padding: 6px 12px;
+    background: var(--bg-tertiary);
+    border-radius: var(--border-radius);
+    font-size: 0.9em;
+    font-weight: bold;
+    text-align: center;
+}
+/* Стили для вкладки ручного режима */
+.manual-header {
+    display: flex;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+.manual-header h2 {
+    font-size: 18px;
+    color: var(--text-primary);
+}
+.manual-section {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    padding: 15px;
+    margin-bottom: 12px;
+}
+.section-title {
+    font-size: 14px;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.section-title::before {
+    content: '';
+    display: inline-block;
+    width: 4px;
+    height: 14px;
+    background: var(--accent-blue);
+    border-radius: 2px;
+}
+/* Управление водой */
+.water-control {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.switch-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.switch-label {
+    font-size: 13px;
+    color: var(--text-primary);
+    font-weight: 500;
+}
+/* Стили для переключателя */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 50px;
+    height: 26px;
+}
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    transition: .3s;
+    border-radius: 34px;
+}
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 20px;
+    width: 20px;
+    left: 2px;
+    bottom: 2px;
+    background-color: var(--text-primary);
+    transition: .3s;
+    border-radius: 50%;
+}
+input:checked + .slider {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+}
+input:checked + .slider:before {
+    transform: translateX(24px);
+}
+input:disabled + .slider {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.state-indicator {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+}
+.state-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+.state-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+/* Управление двигателями */
+.motor-control {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.motor-selector, .steps-control {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.motor-selector label, .steps-control label {
+    font-size: 13px;
+    color: var(--text-primary);
+    font-weight: 500;
+}
+.motor-select {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-size: 14px;
+    width: 140px;
+    cursor: pointer;
+}
+.steps-input {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-size: 16px;
+    font-family: monospace;
+    width: 120px;
+    text-align: center;
+}
+.steps-input:focus {
+    outline: none;
+    border-color: var(--accent-blue);
+}
+.motor-buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 5px;
+}
+.motor-btn {
+    flex: 1;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-primary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.motor-btn:active {
+    transform: scale(0.98);
+}
+.motor-btn.back {
+    border-color: var(--accent-yellow);
+    color: var(--accent-yellow);
+}
+.motor-btn.forward {
+    border-color: var(--accent-green);
+    color: var(--accent-green);
+}
+.motor-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+/* Стили для секции управления нагревом */
+.heater-params {
+    margin-top: 20px;
+    padding: 15px;
+    background: var(--bg-secondary);
+    border-radius: var(--border-radius);
+    animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.heater-switches {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+.heater-switch-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background: var(--bg-tertiary);
+    border-radius: var(--border-radius);
+}
+.heater-delay {
+    margin-bottom: 15px;
+}
+.heater-delay label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.9em;
+    color: var(--text-secondary);
+}
+.delay-input {
+    width: 100%;
+    padding: 8px 12px;
+    border: 2px solid var(--border-color);
+    border-radius: var(--border-radius);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 1em;
+}
+.delay-input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+}
+.apply-btn {
+    width: 100%;
+    padding: 12px;
+    background: var(--accent-primary);
+    color: white;
+    border: none;
+    border-radius: var(--border-radius);
+    font-size: 1em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.3s ease;
+}
+.apply-btn:hover {
+    background: var(--accent-secondary);
+}
+/* Стили для вкладки настроек */
+.settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+.settings-header h2 {
+    font-size: 18px;
+    color: var(--text-primary);
+}
+.settings-actions {
+    display: flex;
+    gap: 8px;
+}
+.icon-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 18px;
+    transition: all 0.2s;
+    padding: 0 10px;
+}
+.icon-btn.primary {
+    background: var(--accent-blue);
+    border-color: var(--accent-blue);
+    color: white;
+}
+.icon-btn:active {
+    transform: scale(0.95);
+}
+.settings-group {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-color);
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+.group-header {
+    background: var(--bg-secondary);
+    padding: 10px 15px;
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.group-header h3 {
+    font-size: 14px;
+    color: var(--text-primary);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.group-expand {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    cursor: pointer;
+}
+.group-content {
+    padding: 15px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+.setting-item {
+    display: flex;
+    flex-direction: column;
+}
+.setting-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+}
+.setting-key {
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--accent-blue);
+    background: rgba(52, 152, 219, 0.1);
+    padding: 1px 4px;
+    border-radius: 3px;
+}
+.setting-input {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    padding: 10px 12px;
+    font-size: 16px;
+    font-family: monospace;
+    transition: all 0.2s;
+}
+.setting-input:focus {
+    outline: none;
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+.setting-input.changed {
+    border-color: var(--accent-yellow);
+    background: rgba(241, 196, 15, 0.05);
+}
+.settings-footer {
+    position: sticky;
+    bottom: 0;
+    background: var(--bg-primary);
+    padding: 15px 0;
+    border-top: 1px solid var(--border-color);
+    margin-top: 20px;
+}
+.status-message {
+    font-size: 12px;
+    text-align: center;
+    margin-bottom: 10px;
+    min-height: 16px;
+}
+.status-message.success {
+    color: var(--accent-green);
+}
+.status-message.error {
+    color: var(--accent-red);
+}
+/* Стили для вкладки инструментов */
+.tools-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+.tools-header h2 {
+    font-size: 18px;
+    color: var(--text-primary);
+}
+.devices-list, .assigned-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.device-item, .assigned-item {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-md);
+    padding: 10px;
+    border: 1px solid var(--border-color);
+}
+.device-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+.device-address {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    color: var(--text-secondary);
+    background: rgba(0,0,0,0.2);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+.device-status {
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    font-weight: bold;
+}
+.device-status.assigned {
+    background: var(--accent-green);
+    color: white;
+}
+.device-status.unassigned {
+    background: var(--accent-yellow);
+    color: var(--text-primary);
+}
+.device-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+}
+.device-btn {
+    flex: 1;
+    padding: 6px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.device-btn:active {
+    background: var(--bg-hover);
+}
+.device-btn.column {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+}
+.device-btn.water {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+}
+.device-btn.cube {
+    border-color: var(--accent-blue);
+    color: var(--accent-blue);
+}
+.assigned-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.assigned-label {
+    font-weight: 600;
+    color: var(--text-primary);
+    min-width: 60px;
+}
+.assigned-value {
+    font-family: 'Courier New', monospace;
+    font-size: 13px;
+    color: var(--text-secondary);
+    flex: 1;
+    text-align: right;
+}
+/* Стили для калибровки напряжения */
+.calibration-grid {
+    margin-top: 15px;
+}
+.calibration-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.calibration-input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.calibration-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+.input-with-button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+.calibration-input {
+    flex: 1;
+    padding: 10px 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    color: var(--text-primary);
+    font-size: 14px;
+    transition: all 0.2s;
+}
+.calibration-input:focus {
+    outline: none;
+    border-color: var(--accent-blue);
+    box-shadow: 0 0 0 2px rgba(52, 152, 219, 0.2);
+}
+.calibration-input.changed {
+    border-color: var(--accent-yellow);
+    background: rgba(241, 196, 15, 0.05);
+}
+.measure-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px;
+    background: linear-gradient(135deg, var(--accent-blue), #2980b9);
+    color: white;
+    border: none;
+    border-radius: var(--radius-md);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 5px;
+}
+.measure-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+}
+.measure-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+.calibration-results {
+    background: var(--bg-card);
+    border-radius: var(--radius-md);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+.result-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border-color);
+}
+.result-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+.result-value {
+    font-size: 24px;
+    font-weight: 600;
+    color: var(--accent-green);
+    font-family: 'Courier New', monospace;
+}
+.result-raw {
+    font-size: 13px;
+    color: var(--text-disabled);
+    font-family: 'Courier New', monospace;
+    background: var(--bg-primary);
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    margin-top: 5px;
+}
+    </style>
+</head>
+<body>
+    <nav class="tabs">
+        <button class="tab-btn active" data-tab="info">
+            <span class="tab-icon">📊</span>
+        </button>
+        <button class="tab-btn" data-tab="manual">
+            <span class="tab-icon">🎛️</span>
+        </button>
+        <button class="tab-btn" data-tab="settings">
+            <span class="tab-icon">⚙️</span>
+        </button>
+        <button class="tab-btn" data-tab="tools">
+            <span class="tab-icon">🔧</span>
+        </button>
+    </nav>
+
+    <main>
+        <!-- Вкладка Инфо -->
+         <section id="info" class="tab-content active">
+            <div class="connection-status">
+                <div>
+                    <span class="status-dot" id="connection-indicator"></span>
+                    <span id="connection-text">Связь с ESP32</span>
+                </div>
+                <div>
+                    <span>CPUt:</span>
+                    <span id="cpu-text">--</span>
+                </div>
+            </div>
+
+            <div id="program-select" class="state active">
+                <div class="program-buttons">
+                    <button class="program-btn" data-program="1">
+                        <span class="program-icon">1</span>
+                    </button>
+                    <button class="program-btn" data-program="2">
+                        <span class="program-icon">2</span>
+                    </button>
+                    <button class="program-btn" data-program="3">
+                        <span class="program-icon">X</span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="program-running" class="state">
+                <div class="program-info">
+                    <div class="program-details">
+                        <div class="info-line">
+                            <span class="info-label">Программа:</span>
+                            <span id="current-program" class="info-value">—</span>
+                        </div>
+                        <div class="info-line">
+                            <span class="info-label">Этап:</span>
+                            <span id="current-stage" class="info-value">—</span>
+                        </div>
+                        <div id="stage-timer" class="stage-timer" style="display: none;">
+                            <span id="timer-value">00:00</span>
+                            <button id="reset-delay-btn" class="reset-delay-btn" title="Пропустить задержку">0</button>
+                        </div>
+                    </div>
+                    <button id="stop-program" class="stop-btn">СТОП</button>
+                </div>
+            </div>
+
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="data-label">Колонна</div>
+                    <div id="temp-column" class="data-value">--°</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Куб</div>
+                    <div id="temp-cube" class="data-value">--°</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Вода</div>
+                    <div id="temp-water" class="data-value">--°</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Проток</div>
+                    <div id="water-flow" class="data-value">--</div>
+                </div>
+            </div>
+
+            <div class="heaters-grid">
+                <div class="heater-item">
+                    <div class="heater-label">ТЭН 1КВт</div>
+                    <div class="heater-indicator">
+                        <div id="heater-1kw-indicator" class="indicator-dot"></div>
+                        <span id="heater-1kw-status" class="heater-status">ВЫКЛ</span>
+                    </div>
+                </div>
+                <div class="heater-item">
+                    <div class="heater-label">ТЭН 2КВт</div>
+                    <div class="heater-indicator">
+                        <div id="heater-2kw-indicator" class="indicator-dot"></div>
+                        <span id="heater-2kw-status" class="heater-status">ВЫКЛ</span>
+                    </div>
+                </div>
+                <div class="heater-item">
+                    <div class="heater-label">Режим</div>
+                    <div id="heater-mode" class="heater-mode">АВТО</div>
+                </div>
+            </div>
+
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="data-label">Вода</div>
+                    <div id="water-status" class="data-value">--</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">Напряжение</div>
+                    <div id="voltage" class="data-value">--В</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Вкладка Ручной режим -->
+        <section id="manual" class="tab-content">
+            <div class="manual-header">
+                <h2>🎛️ Ручное управление</h2>
+            </div>
+
+            <div class="manual-section">
+                <h3 class="section-title">Управление водой</h3>
+                <div class="water-control">
+                    <div class="switch-container">
+                        <span class="switch-label">Ручной режим воды</span>
+                        <label class="switch">
+                            <input type="checkbox" id="water-switch">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div id="water-state" class="state-indicator">
+                        <span class="state-label">Состояние:</span>
+                        <span class="state-value">Отключена</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="manual-section">
+                <h3 class="section-title">Проверка систем</h3>
+                <button class="program-btn" id="check-systems-btn" data-program="4" style="margin: 0 auto;">
+                    <span class="program-icon">запустить проверку</span>
+                </button>
+            </div>
+
+            <div class="manual-section">
+                <h3 class="section-title">Управление двигателями</h3>
+                <div class="motor-control">
+                    <div class="motor-selector">
+                        <label for="motor-select">Двигатель:</label>
+                        <select id="motor-select" class="motor-select">
+                            <option value="1">Двигатель 1</option>
+                            <option value="2">Двигатель 2</option>
+                            <option value="3">Двигатель 3</option>
+                        </select>
+                    </div>
+                    
+                    <div class="steps-control">
+                        <label for="steps-input">Количество шагов:</label>
+                        <input type="number" id="steps-input" class="steps-input" value="100" min="1" max="10000" step="1">
+                    </div>
+                    
+                    <div class="motor-buttons">
+                        <button id="motor-back" class="motor-btn back">
+                            <span class="btn-icon">◀</span>
+                            <span class="btn-text">Назад</span>
+                        </button>
+                        <button id="motor-forward" class="motor-btn forward">
+                            <span class="btn-text">Вперёд</span>
+                            <span class="btn-icon">▶</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="manual-section">
+                <h3 class="section-title">Управление нагревом</h3>
+                <div class="heater-control">
+                    <!-- Переключатель ручного режима нагрева -->
+                    <div class="switch-container">
+                        <span class="switch-label">Ручной режим нагрева</span>
+                        <label class="switch">
+                            <input type="checkbox" id="heater-manual-switch">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    
+                    <!-- Параметры управления тэнами (видимы только в ручном режиме) -->
+                    <div id="heater-params" class="heater-params" style="display: none;">
+                        <div class="heater-switches">
+                            <div class="heater-switch-item">
+                                <label for="heater-1kw-switch">ТЭН 1КВт</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="heater-1kw-switch">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                            <div class="heater-switch-item">
+                                <label for="heater-2kw-switch">ТЭН 2КВт</label>
+                                <label class="switch">
+                                    <input type="checkbox" id="heater-2kw-switch">
+                                    <span class="slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="heater-delay">
+                            <label for="heater-delay-input">Задержка выключения (мс):</label>
+                            <input type="number" id="heater-delay-input" class="delay-input" 
+                                   value="5000" min="0" max="30000" step="100">
+                        </div>
+                        
+                        <button id="apply-heater-settings" class="apply-btn">
+                            <span class="btn-text">Применить настройки</span>
+                        </button>
+                        
+                        <div id="heater-status" class="status-indicator">
+                            <span class="status-label">Статус нагрева:</span>
+                            <span class="status-value">Ожидание</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="settings" class="tab-content">
+            <div class="settings-header">
+                <h2>⚙️ Настройки системы</h2>
+                <div class="settings-actions">
+                    <button id="load-settings" class="icon-btn" title="Загрузить">
+                        <span>↻</span>
+                    </button>
+                    <button id="save-settings" class="icon-btn primary" title="Сохранить">
+                        <span>💾</span>
+                    </button>
+                </div>
+            </div>
+            <div id="settings-container"></div>
+            <div class="settings-footer">
+                <div id="save-status" class="status-message"></div>
+            </div>
+        </section>
+
+        <section id="tools" class="tab-content">
+            <div class="tools-header">
+                <h2>🔧 Инструменты</h2>
+            </div>
+
+            <div class="manual-section">
+                <h3 class="section-title">📡 Сканирование DS18B20 <button id="scan-btn" class="icon-btn primary">cкан</button></h3>
+                <div id="scan-status" class="status-message"></div>
+                <div id="devices-list" class="devices-list"></div>
+                <h3 class="section-title">🎯 Назначенные датчики</h3>
+                <div id="assigned-devices" class="assigned-list"></div>
+            </div>
+
+
+            <div class="manual-section">
+                <h3 class="section-title">⚡ Калибровка датчика напряжения</h3>
+                
+                <div class="calibration-grid">
+                    <div class="calibration-controls">
+                        <div class="calibration-input-group">
+                            <label for="voltage-coeff-input" class="calibration-label">
+                                Коэффициент калибровки:
+                            </label>
+                            <div class="input-with-button">
+                                <input type="number" 
+                                       id="voltage-coeff-input" 
+                                       class="calibration-input"
+                                       value="1.000000">
+                                <button id="apply-coeff-btn" class="icon-btn" title="Применить коэффициент">
+                                    <span>💾</span>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <button id="measure-voltage-btn" class="measure-btn">
+                            <span>📊</span>
+                            <span>Измерить</span>
+                        </button>
+                    </div>
+                    
+                    <div class="calibration-results">
+                        <div class="result-item">
+                            <div class="result-label">Измеренное напряжение:</div>
+                            <div id="voltage-measured-value" class="result-value">--.-- В</div>
+                        </div>
+                        <div id="voltage-raw-value" class="result-raw">
+                            Сырое значение: ---
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="calibration-status" class="status-message"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Модальное окно подтверждения -->
+    <div id="confirm-modal" class="modal">
+        <div class="modal-content">
+            <p id="confirm-message">Прервать программу?</p>
+            <div class="modal-buttons">
+                <button id="confirm-cancel" class="modal-btn cancel">Нет</button>
+                <button id="confirm-ok" class="modal-btn confirm">Да</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+const CONFIG = {
+    POLLING_INTERVAL: 1000,
+    FETCH_TIMEOUT: 5000
+};
+
+// ==================== СОСТОЯНИЕ ====================
+const state = {
+    currentTab: 'info',
+    program: { 
+        running: false, 
+        name: null, 
+        stage: "Ожидание", 
+        timer: 0 
+    },
+    script: { 
+        running: false, 
+        program_num: 0,
+        stage: 0,
+        description: "Ожидание",
+        delay_remaining: 0,
+        program_name: ""
+    },
+    sensors: { 
+        tempColumn: -127, 
+        tempCube: 0, 
+        tempWater: 0, 
+        waterFlow: 0, 
+        waterStatus: 0, 
+        voltage: 0, 
+        tempCpu: 0
+    },
+    settings: { 
+        values: {}, 
+        changed: {} 
+    },
+    manual: { 
+        waterManual: false, 
+        motor: 1, 
+        steps: 100 
+    },
+    connection: { 
+        lastSuccess: null, 
+        connected: false 
+    },
+    isFetching: false,
+    polling: null,
+    heaters: {
+        heater1Active: false,
+        heater2Active: false,
+        voltage: 0,
+        heater_ms: 0,
+        manualMode: false,
+        manualHeater1: false,
+        manualHeater2: false,
+        manualDelay: 5000
+    },
+    voltageCalibration: {
+        coefficient: 1.0,
+        measured: 0.0,
+        raw: 0.0
+    },
+};
+
+const API = {
+    SENSORS: '/api/sensors',
+    SETTINGS_GET: '/api/settings/get',
+    SETTINGS_SET: '/api/settings/set',
+    SCRIPT_CONTROL: '/api/script/control',
+    MANUAL_WATER: '/api/manual/water',
+    MANUAL_MOTOR: '/api/manual/motor',
+    TOOLS_SCAN: '/api/tools/scan',
+    TOOLS_ASSIGN: '/api/tools/assign',
+    TOOLS_ASSIGNMENTS: '/api/tools/assignments',
+    HEATER_STATUS: '/api/heater/status',
+    HEATER_CONTROL: '/api/heater/control',
+    VOLTAGE_GET: '/api/voltage/get',
+    VOLTAGE_MEASURE: '/api/voltage/measure',
+    VOLTAGE_SET: '/api/voltage/set'
+};
+
+const SETTINGS = [
+    {
+        group: "Программа",
+        settings: [
+            { key: "program_num", name: "Номер перегонки", type: "int", min: 0, max: 4 },
+            { key: "program_stage", name: "Этап перегонки", type: "int", min: 0, max: 99 },
+            { key: "program_end_t", name: "t окончания", type: "float", min: 0, max: 100 },
+            { key: "program_outputs", name: "Кол-во отборов", type: "int", min: 0, max: 100 }
+        ]
+    },
+    {
+        group: "t завершения",
+        settings: [
+            { key: "end_first", name: "Первая", type: "float", min: 0, max: 100, },
+            { key: "end_second", name: "Вторая", type: "float", min: 0, max: 100, },
+            { key: "end_second_step", name: "Второго шага", type: "float", min: 0, max: 100, }
+        ]
+    },
+    {
+        group: "Шаги вторая",
+        settings: [
+            { key: "step2_1", name: "Двиг2-1", type: "int", min: 0, max: 50000 },
+            { key: "step2_2", name: "Двиг2-2", type: "int", min: 0, max: 50000 },
+            { key: "step2_3", name: "Двиг3-3", type: "int", min: 0, max: 50000 },
+            { key: "step2_4", name: "Двиг2-4", type: "int", min: 0, max: 50000 },
+            { key: "step2_5", name: "Двиг3-5", type: "int", min: 0, max: 50000 },
+            { key: "step2_6", name: "Двиг2-6", type: "int", min: 0, max: 50000 }
+        ]
+    },
+    {
+        group: "Шаги хвосты",
+        settings: [
+            { key: "tails_step2_1", name: "Двиг2-1", type: "int", min: 0, max: 50000 }
+        ]
+    },
+    {
+        group: "Тены",
+        settings: [
+            { key: "p1", name: "первая (Вт)", type: "int" },
+            { key: "p2", name: "вторая (Вт)", type: "int" },
+            { key: "p2t", name: "вторая отбор хвостов (Вт)", type: "int" },
+            { key: "p3", name: "хвосты (Вт)", type: "int" },
+            { key: "v_coef", name: "калибровка напряжения", type: "float" }
+        ]
+    },
+    {
+        group: "Управление водой",
+        settings: [
+            { key: "column_temp_threshold", name: "Порог темп. колонны (°C)", type: "float"},
+            { key: "water_flow_threshold",  name: "Порог протока (л/мин)", type: "float"},
+            { key: "temp_water_high",       name: "Верхний порог темп. воды (°C)", type: "float"},
+            { key: "temp_water_low",        name: "Нижний порог темп. воды (°C)", type: "float"},
+            { key: "water_flow_low",        name: "Нижний порог протока для двиг.", type: "float"},
+            { key: "water_flow_high",       name: "Верхний порог протока для двиг.", type: "float"},
+            { key: "motor_step_up",          name: "Шаг двигателя (+) (имп)", type: "int"},
+            { key: "motor_step_down",        name: "Шаг двигателя (-) (имп)", type: "int"},
+            { key: "count_threshold",        name: "Порог счётчика двигателя", type: "int"}
+        ]
+    }
+];
+
+async function apiGet(url) {
+    const cacheBusterUrl = `${url}?t=${Date.now()}`;
+    
+    const response = await fetch(cacheBusterUrl, {
+        method: 'GET',
+        headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Pragma': 'no-cache'
+        }
+    });
+    
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return await response.json();
+}
+
+async function apiPost(url, data) {
+    const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    });
+    
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    return await response.json();
+}
+
+function showMessage(text, type = 'info', id = null) {
+    const el = id ? document.getElementById(id) : null;
+    if (el) {
+        el.textContent = text;
+        el.className = `status-message ${type}`;
+    }
+}
+// ИНИЦИАЛИЗАЦИЯ 
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    
+    document.querySelectorAll('.program-btn').forEach(btn => {
+        btn.addEventListener('click', () => startProgram(btn.dataset.program));
+    });
+    
+    document.getElementById('stop-program').addEventListener('click', showConfirmModal);
+    document.getElementById('reset-delay-btn').addEventListener('click', resetDelay);
+    initModal();
+    initSettings();
+    initManualMode();
+    initConnectionMonitor();
+    switchTab('info');
+});
+
+// ВКЛАДКИ
+function switchTab(tabId) {
+    state.currentTab = tabId;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    document.getElementById(tabId).classList.add('active');
+    if (tabId === 'info') startPolling();
+    else stopPolling();
+    if (tabId === 'tools') initToolsTab();
+}
+
+// ОПРОС ДАТЧИКОВ
+function startPolling() {
+    if (state.polling) return;
+    fetchSensorData();
+    state.polling = setInterval(() => {
+        if (!state.isFetching) fetchSensorData();
+    }, CONFIG.POLLING_INTERVAL);
+}
+function stopPolling() {
+    clearInterval(state.polling);
+    state.polling = null;
+}
+async function fetchSensorData() {
+    if (state.isFetching) return;
+    state.isFetching = true;
+    const timeout = setTimeout(() => {
+        state.isFetching = false;
+        updateConnectionStatus();
+    }, CONFIG.FETCH_TIMEOUT);
+    try {
+        const data = await apiGet(API.SENSORS);
+        clearTimeout(timeout);
+        Object.assign(state.sensors, {
+            tempColumn: data.temp_column || -127,
+            tempCube: data.temp_cube || -127,
+            tempWater: data.temp_water || -127,
+            waterFlow: data.water_flow || 0,
+            waterStatus: data.water_status || 0,
+            voltage: data.voltage || 0,
+            tempCpu: data.temp_cpu || 0
+        });
+        Object.assign(state.heaters, {
+            heater1Active: data.heater_1_active || false,
+            heater2Active: data.heater_2_active || false,
+            voltage: data.voltage || 0,
+            manualMode: data.heater_manual_mode || false,
+            heater_ms: data.heater_ms || 0,
+            heater2Active: data.heater_2_active || false,
+        });
+        Object.assign(state.script, {
+            running: data.script_program > 0,
+            program_num: data.script_program || 0,
+            stage: data.script_stage || 0,
+            description: data.script_description || "Ожидание",
+            delay_remaining: data.script_delay_remaining || 0,
+            program_name: getProgramName(data.script_program)
+        });
+        state.connection.lastSuccess = Date.now();
+        state.connection.connected = true;
+        updateSensorDisplay();
+        updateScriptDisplay();
+        updateConnectionStatus();
+    } catch (e) {
+        console.error('Ошибка запроса датчиков:', e);
+    } finally {
+        state.isFetching = false;
+        updateConnectionStatus();
+    }
+}
+
+function getProgramName(programNum) {
+    const names = {
+        1: 'Первая',
+        2: 'Вторая', 
+        3: 'Хвосты',
+        4: 'Тест'
+    };
+    return names[programNum] || `Программа ${programNum}`;
+}
+
+function updateSensorDisplay() {
+    const sensors = state.sensors;
+    updateTempDisplay('temp-column', sensors.tempColumn.toFixed(3), '°');
+    updateTempDisplay('temp-cube', sensors.tempCube.toFixed(3), '°');
+    updateTempDisplay('temp-water', sensors.tempWater.toFixed(3), '°');
+    document.getElementById('cpu-text').textContent = `${(sensors.tempCpu).toFixed(1)}°`;
+    document.getElementById('water-flow').textContent = `${(sensors.waterFlow).toFixed(3)}`;
+    const waterStatuses = {1: 'ВРУЧНУЮ', 2: 'Авто', 3: 'Отключена', 4: 'ОШИБКА'};
+    document.getElementById('water-status').textContent = waterStatuses[sensors.waterStatus] || '—';
+    document.getElementById('voltage').textContent = sensors.voltage == -127 ? 'ОШИБКА' : (sensors.voltage ?`${(sensors.voltage).toFixed(3)}В` : 'ЕСТЬ'); //((sensors.voltage == -127) ? 'ОШИБКА' : `${(sensors.voltage).toFixed(3)}В`);
+    updateHeaterDisplay();
+}
+
+function updateHeaterDisplay() {
+    const heaters = state.heaters;
+    const heater1Indicator = document.getElementById('heater-1kw-indicator');
+    const heater1Status = document.getElementById('heater-1kw-status');
+    const heater2Indicator = document.getElementById('heater-2kw-indicator');
+    const heater2Status = document.getElementById('heater-2kw-status');
+    const heaterMode = document.getElementById('heater-mode');
+    
+    if (heaters.heater1Active) {
+        heater1Indicator.className = 'indicator-dot active';
+        heater1Status.textContent = 'ВКЛ';
+        heater1Status.style.color = 'var(--status-success)';
+    } else {
+        heater1Indicator.className = 'indicator-dot';
+        heater1Status.textContent = 'ВЫКЛ';
+        heater1Status.style.color = 'var(--text-secondary)';
+    }
+    
+    if (heaters.heater2Active) {
+        heater2Indicator.className = 'indicator-dot active';
+        heater2Status.textContent = 'ВКЛ';
+        heater2Status.style.color = 'var(--status-success)';
+    } else {
+        heater2Indicator.className = 'indicator-dot';
+        heater2Status.textContent = 'ВЫКЛ';
+        heater2Status.style.color = 'var(--text-secondary)';
+    }
+
+    heaterMode.textContent = (heaters.manualMode ? 'РУЧНОЙ' : 'АВТО') + ' (' + heaters.heater_ms + ')';
+    heaterMode.style.color = heaters.manualMode ? 
+        'var(--accent-yellow)' : 'var(--accent-blue)';
+
+    const manualSwitch = document.getElementById('heater-manual-switch');
+    if (manualSwitch) {
+        manualSwitch.checked = heaters.manualMode;
+        const params = document.getElementById('heater-params');
+        if (params) {
+            params.style.display = heaters.manualMode ? 'block' : 'none';
+        }
+    }
+}
+
+function updateTempDisplay(elementId, value, unit) {
+    const element = document.getElementById(elementId);
+    element.textContent = value == -127 ? 'ОШИБКА' : `${value}${unit}`;
+    
+    if (value == -127) {
+        element.classList.add('error');
+    } else {
+        element.classList.remove('error');
+    }
+}
+
+// СОЕДИНЕНИЕ
+function initConnectionMonitor() {
+    setInterval(updateConnectionStatus, 1000);
+}
+function updateConnectionStatus() {
+    const now = Date.now();
+    const last = state.connection.lastSuccess;
+    const dot = document.getElementById('connection-indicator');
+    const text = document.getElementById('connection-text');
+    if (!last) {
+        dot.className = 'status-dot disconnected';
+        text.textContent = 'Нет связи';
+        state.connection.connected = false;
+        return;
+    }
+    const diff = now - last;
+    if (diff < 3000) {
+        dot.className = 'status-dot connected';
+        text.textContent = 'Связь с ESP32';
+        const d = new Date(last);
+        time.textContent = `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+        state.connection.connected = true;
+    } else if (diff < 6000) {
+        dot.className = 'status-dot slow';
+        text.textContent = 'Слабая связь';
+        time.textContent = '>3с';
+        state.connection.connected = false;
+    } else {
+        dot.className = 'status-dot disconnected';
+        text.textContent = 'Нет связи';
+        time.textContent = '>6с';
+        state.connection.connected = false;
+    }
+}
+
+// ПРОГРАММА 
+// Запуск программы
+async function startProgram(programNum) {
+    try {
+        await apiPost(API.SCRIPT_CONTROL, {
+            action: 'start',
+            program: programNum
+        });
+        
+        // Обновим статус сразу
+        state.script.running = true;
+        state.script.program_num = programNum;
+        state.script.stage = 0;
+        state.script.description = "Запуск...";
+        state.script.program_name = getProgramName(programNum);
+        
+        updateScriptDisplay();
+        
+    } catch (e) {
+        console.error('Ошибка запуска:', e);
+        showMessage('Ошибка запуска программы', 'error');
+    }
+}
+
+// Остановка программы
+async function stopProgram() {
+    try {
+        await apiPost(API.SCRIPT_CONTROL, {
+            action: 'stop'
+        });
+        
+        // Обновим статус сразу
+        state.script.running = false;
+        state.script.program_num = 0;
+        state.script.stage = 0;
+        state.script.description = "Остановлено";
+        state.script.delay_remaining = 0;
+        
+        updateScriptDisplay();
+        
+    } catch (e) {
+        console.error('Ошибка остановки:', e);
+        showMessage('Ошибка остановки программы', 'error');
+    }
+}
+
+// Следующий этап
+async function nextStage() {
+    try {
+        await apiPost(API.SCRIPT_CONTROL, {
+            action: 'next'
+        });
+        // Обновление будет при следующем опросе
+    } catch (e) {
+        console.error('Ошибка перехода:', e);
+        showMessage('Ошибка перехода к следующему этапу', 'error');
+    }
+}
+
+// Предыдущий этап
+async function prevStage() {
+    try {
+        await apiPost(API.SCRIPT_CONTROL, {
+            action: 'prev'
+        });
+        // Обновление будет при следующем опросе
+    } catch (e) {
+        console.error('Ошибка перехода:', e);
+        showMessage('Ошибка перехода к предыдущему этапу', 'error');
+    }
+}
+
+// Сброс задержки
+async function resetDelay() {
+    try {
+        await apiPost(API.SCRIPT_CONTROL, {
+            action: 'reset_delay'
+        });
+        // Обновление будет при следующем опросе
+    } catch (e) {
+        console.error('Ошибка сброса задержки:', e);
+        showMessage('Ошибка сброса задержки', 'error');
+    }
+}
+
+function updateScriptDisplay() {
+    const programRunningElement = document.getElementById('program-running');
+    const programSelectElement = document.getElementById('program-select');
+    const currentProgramElement = document.getElementById('current-program');
+    const currentStageElement = document.getElementById('current-stage');
+    const timerElement = document.getElementById('stage-timer');
+    const timerValueElement = document.getElementById('timer-value');
+    const resetDelayBtn = document.getElementById('reset-delay-btn');
+    
+    if (state.script.running) {
+        // Показываем блок запущенной программы
+        programRunningElement.classList.add('active');
+        programSelectElement.classList.remove('active');
+        
+        // Обновляем информацию
+        currentProgramElement.textContent = state.script.program_name;
+        currentStageElement.textContent = state.script.description;
+        
+        // Обновляем таймер
+        if (state.script.delay_remaining > 0) {
+            // Показываем таймер
+            timerElement.style.display = 'inline-block';
+            
+            // Форматируем время
+            const minutes = Math.floor(state.script.delay_remaining / 60);
+            const seconds = state.script.delay_remaining % 60;
+            timerValueElement.textContent = 
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Включаем кнопку сброса
+            resetDelayBtn.style.display = 'inline-block';
+        } else {
+            // Скрываем таймер
+            timerElement.style.display = 'none';
+            resetDelayBtn.style.display = 'none';
+        }
+    } else {
+        // Показываем блок выбора программы
+        programRunningElement.classList.remove('active');
+        programSelectElement.classList.add('active');
+        
+        // Скрываем таймер
+        timerElement.style.display = 'none';
+        resetDelayBtn.style.display = 'none';
+    }
+}
+
+// Кнопка проверки систем (программа 4)
+const checkBtn = document.getElementById('check-systems-btn');
+if (checkBtn) {
+    checkBtn.addEventListener('click', () => startProgram('4'));
+}
+
+// МОДАЛЬНОЕ ОКНО
+function initModal() {
+    const modal = document.getElementById('confirm-modal');
+    document.getElementById('confirm-ok').addEventListener('click', () => {
+        stopProgram();
+        modal.classList.remove('active');
+    });
+    document.getElementById('confirm-cancel').addEventListener('click', () => modal.classList.remove('active'));
+    modal.addEventListener('click', e => e.target === modal && modal.classList.remove('active'));
+}
+function showConfirmModal() {
+    document.getElementById('confirm-modal').classList.add('active');
+}
+
+// НАСТРОЙКИ
+function initSettings() {
+    const container = document.getElementById('settings-container');
+    SETTINGS.forEach((group, gi) => {
+        const groupEl = document.createElement('div');
+        groupEl.className = 'settings-group';
+        const header = document.createElement('div');
+        header.className = 'group-header';
+        header.innerHTML = `<h3>${group.group}</h3><button class="group-expand">▶</button>`;
+        const content = document.createElement('div');
+        content.className = 'group-content';
+        content.style.display = 'none';
+        header.querySelector('button').addEventListener('click', () => {
+            content.style.display = content.style.display === 'none' ? 'grid' : 'none';
+            header.querySelector('button').textContent = content.style.display === 'none' ? '▶' : '▼';
+        });
+        group.settings.forEach(setting => {
+            const item = document.createElement('div');
+            item.className = 'setting-item';
+            item.innerHTML = `
+                <div class="setting-label">
+                    <span>${setting.name}</span>
+                    <span class="setting-key">${setting.key}</span>
+                </div>
+                <input class="setting-input" type="number" data-key="${setting.key}"
+                       ${setting.min !== undefined ? `min="${setting.min}"` : ''}
+                       ${setting.max !== undefined ? `max="${setting.max}"` : ''}
+                       ${setting.step ? `step="${setting.step}"` : ''}>
+            `;
+            content.appendChild(item);
+        });
+        groupEl.appendChild(header);
+        groupEl.appendChild(content);
+        container.appendChild(groupEl);
+    });
+    document.getElementById('load-settings').addEventListener('click', loadSettings);
+    document.getElementById('save-settings').addEventListener('click', saveSettings);
+    document.addEventListener('input', e => {
+        if (e.target.classList.contains('setting-input')) {
+            const key = e.target.dataset.key;
+            const val = parseFloat(e.target.value);
+            const orig = state.settings.values[key];
+            
+            if (!isNaN(val) && orig !== undefined && Math.abs(val - orig) > 0.0001) {
+                e.target.classList.add('changed');
+                state.settings.changed[key] = val;
+            } else {
+                e.target.classList.remove('changed');
+                delete state.settings.changed[key];
+            }
+            updateSaveButton();
+        }
+    });
+}
+
+async function loadSettings() {
+    const btn = document.getElementById('load-settings');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span>';
+    try {
+        const data = await apiGet(API.SETTINGS_GET);
+        state.settings.values = data;
+        state.settings.changed = {};
+        document.querySelectorAll('.setting-input').forEach(input => {
+            const val = data[input.dataset.key];
+            if (val !== undefined) {
+                input.value = val;
+                input.classList.remove('changed');
+            }
+        });
+        showMessage('Настройки загружены', 'success', 'save-status');
+    } catch (e) {
+        console.error('Ошибка загрузки:', e);
+        showMessage('Ошибка загрузки', 'error', 'save-status');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>↻</span>';
+    }
+}
+
+async function saveSettings() {
+    if (Object.keys(state.settings.changed).length === 0) {
+        showMessage('Нет изменений', 'error', 'save-status');
+        return;
+    }
+    const btn = document.getElementById('save-settings');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span>';
+    try {
+        await apiPost(API.SETTINGS_SET, state.settings.changed);
+        Object.keys(state.settings.changed).forEach(k => {
+            state.settings.values[k] = state.settings.changed[k];
+        });
+        state.settings.changed = {};
+        document.querySelectorAll('.setting-input').forEach(i => i.classList.remove('changed'));
+        showMessage('Настройки сохранены', 'success', 'save-status');
+        setTimeout(() => {
+            const el = document.getElementById('save-status');
+            if (el.textContent === 'Настройки сохранены') el.textContent = '';
+        }, 3000);
+    } catch (e) {
+        console.error('Ошибка сохранения:', e);
+        showMessage('Ошибка сохранения', 'error', 'save-status');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>💾</span>';
+    }
+}
+
+function updateSaveButton() {
+    const has = Object.keys(state.settings.changed).length > 0;
+    document.getElementById('save-settings').classList.toggle('primary', has);
+}
+
+// РУЧНОЙ РЕЖИМ
+function initManualMode() {
+    const waterSwitch = document.getElementById('water-switch');
+    waterSwitch.addEventListener('change', () => {
+        state.manual.waterManual = waterSwitch.checked;
+        updateWaterState();
+        sendWaterCommand();
+    });
+    document.getElementById('motor-select').addEventListener('change', e => {
+        state.manual.motor = parseInt(e.target.value);
+    });
+    const stepsInput = document.getElementById('steps-input');
+    stepsInput.addEventListener('input', () => {
+        let val = parseInt(stepsInput.value) || 100;
+        if (val < 1) val = 1;
+        if (val > 10000) val = 10000;
+        state.manual.steps = val;
+    });
+    document.getElementById('motor-forward').addEventListener('click', () => sendMotorCommand(state.manual.steps));
+    document.getElementById('motor-back').addEventListener('click', () => sendMotorCommand(-state.manual.steps));
+    updateWaterState();
+    initHeaterControl();
+}
+
+function initHeaterControl() {
+    const heaterManualSwitch = document.getElementById('heater-manual-switch');
+    const heater1Switch = document.getElementById('heater-1kw-switch');
+    const heater2Switch = document.getElementById('heater-2kw-switch');
+    const delayInput = document.getElementById('heater-delay-input');
+    const applyBtn = document.getElementById('apply-heater-settings');
+    
+    if (!heaterManualSwitch || !applyBtn) return;
+    heater1Switch.checked = state.heaters.manualHeater1;
+    heater2Switch.checked = state.heaters.manualHeater2;
+    delayInput.value = state.heaters.manualDelay;
+    heaterManualSwitch.addEventListener('change', () => {
+        const manualMode = heaterManualSwitch.checked;
+        document.getElementById('heater-params').style.display = 
+            manualMode ? 'block' : 'none';
+        sendHeaterCommand({
+            manual_mode: manualMode,
+            enable_1kw: manualMode ? heater1Switch.checked : false,
+            enable_2kw: manualMode ? heater2Switch.checked : false,
+            off_delay: manualMode ? parseInt(delayInput.value) : 0
+        });
+    });
+    heater1Switch.addEventListener('change', () => {
+        state.heaters.manualHeater1 = heater1Switch.checked;
+    });
+    
+    heater2Switch.addEventListener('change', () => {
+        state.heaters.manualHeater2 = heater2Switch.checked;
+    });
+    delayInput.addEventListener('input', () => {
+        let val = parseInt(delayInput.value);
+        state.heaters.manualDelay = val;
+        delayInput.value = val;
+    });
+    applyBtn.addEventListener('click', () => {
+        sendHeaterCommand({
+            manual_mode: true,
+            enable_1kw: heater1Switch.checked,
+            enable_2kw: heater2Switch.checked,
+            off_delay: parseInt(delayInput.value)
+        });
+    });
+}
+function updateWaterState() {
+    const el = document.getElementById('water-state').querySelector('.state-value');
+    el.textContent = state.manual.waterManual ? 'Ручной режим' : 'Автоматический режим';
+    el.style.color = state.manual.waterManual ? 'var(--accent-yellow)' : 'var(--text-primary)';
+}
+async function sendWaterCommand() {
+    try {
+        await apiPost(API.MANUAL_WATER, { manual: state.manual.waterManual ? 1 : 0 });
+    } catch (e) {
+        console.error('Ошибка:', e);
+    }
+}
+async function sendMotorCommand(steps) {
+    const btn1 = document.getElementById('motor-forward');
+    const btn2 = document.getElementById('motor-back');
+    const select = document.getElementById('motor-select');
+    const input = document.getElementById('steps-input');
+    
+    btn1.disabled = btn2.disabled = select.disabled = input.disabled = true;
+    
+    try {
+        await apiPost(API.MANUAL_MOTOR, { motor: state.manual.motor, steps });
+    } catch (e) {
+        console.error('Ошибка:', e);
+    } finally {
+        btn1.disabled = btn2.disabled = select.disabled = input.disabled = false;
+    }
+}
+// ОТПРАВКА КОМАНД НАГРЕВАТЕЛЮ
+async function sendHeaterCommand(command) {
+    const statusEl = document.getElementById('heater-status');
+    if (statusEl) {
+        const statusValue = statusEl.querySelector('.status-value');
+        if (statusValue) {
+            statusValue.textContent = 'Отправка...';
+            statusValue.className = 'status-value running';
+        }
+    }
+    try {
+        await apiPost(API.HEATER_CONTROL, command);
+        if (statusEl) {
+            const statusValue = statusEl.querySelector('.status-value');
+            if (statusValue) {
+                statusValue.textContent = 'Команда принята';
+                statusValue.className = 'status-value success';
+                setTimeout(() => {
+                    if (statusValue.textContent === 'Команда принята') {
+                        statusValue.textContent = 'Ожидание';
+                        statusValue.className = 'status-value';
+                    }
+                }, 2000);
+            }
+        }
+    } catch (e) {
+        console.error('Ошибка отправки команды нагревателя:', e);
+        if (statusEl) {
+            const statusValue = statusEl.querySelector('.status-value');
+            if (statusValue) {
+                statusValue.textContent = 'Ошибка отправки';
+                statusValue.className = 'status-value error';
+            }
+        }
+    }
+}
+// ИНСТРУМЕНТЫ
+let devices = [];
+
+function initToolsTab() {
+    document.getElementById('scan-btn').addEventListener('click', scanDevices);
+    document.getElementById('measure-voltage-btn').addEventListener('click', measureVoltage);
+    document.getElementById('apply-coeff-btn').addEventListener('click', applyCalibrationCoefficient);
+    const coeffInput = document.getElementById('voltage-coeff-input');
+    coeffInput.addEventListener('input', updateCoefficientInput);
+    coeffInput.addEventListener('change', updateCoefficientInput);
+    loadVoltageCalibration();
+}
+async function scanDevices() {
+    const btn = document.getElementById('scan-btn');
+    const status = document.getElementById('scan-status');
+    btn.disabled = true;
+    status.textContent = 'Сканирование...';
+    status.className = 'status-message info';
+    try {
+        const data = await apiGet(API.TOOLS_SCAN);
+        devices = data.devices || [];
+        
+        status.textContent = `Найдено ${data.count} датчиков`;
+        status.className = 'status-message success';
+        renderDevices();
+        await loadAssignments();
+    } catch (e) {
+        console.error('Ошибка сканирования:', e);
+        status.textContent = `Ошибка: ${e.message}`;
+        status.className = 'status-message error';
+    } finally {
+        btn.disabled = false;
+    }
+}
+function renderDevices() {
+    const list = document.getElementById('devices-list');
+    list.innerHTML = '';
+    if (devices.length === 0) {
+        list.innerHTML = '<div class="device-item"><div class="device-header"><span>Нет устройств</span></div></div>';
+        return;
+    }
+    devices.forEach(dev => {
+        const el = document.createElement('div');
+        el.className = 'device-item';
+        el.innerHTML = `
+            <div class="device-header">
+                <span class="device-address">${formatAddress(dev.address)}</span>
+                <span class="device-status ${dev.assigned ? 'assigned' : 'unassigned'}">
+                    ${dev.assigned ? 'Назначен' : 'Свободен'}
+                </span>
+            </div>
+            <div class="device-actions">
+                <button class="device-btn cube" data-addr="${dev.address}">🪣 Куб</button>
+                <button class="device-btn column" data-addr="${dev.address}">🗼 Колонна</button>
+                <button class="device-btn water" data-addr="${dev.address}">💧 Вода</button>
+            </div>
+        `;
+        list.appendChild(el);
+    });
+    document.querySelectorAll('.device-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+            const addr = e.target.dataset.addr;
+            const pos = e.target.classList[1]; // cube/column/water
+            const names = {cube:'Куб', column:'Колонна', water:'Вода'};
+            
+            e.target.disabled = true;
+            status.textContent = `Назначаю на ${names[pos]}...`;
+            status.className = 'status-message info';
+            
+            try {
+                await apiPost(API.TOOLS_ASSIGN, { address: addr, position: pos });
+                status.textContent = `Датчик назначен на ${names[pos]}`;
+                status.className = 'status-message success';
+                await scanDevices();
+            } catch (err) {
+                console.error('Ошибка назначения:', err);
+                status.textContent = `Ошибка: ${err.message}`;
+                status.className = 'status-message error';
+                e.target.disabled = false;
+            }
+        });
+    });
+}
+async function loadAssignments() {
+    try {
+        const data = await apiGet(API.TOOLS_ASSIGNMENTS);
+        renderAssignments(data.assignments || {});
+    } catch (e) {
+        console.error('Ошибка загрузки назначений:', e);
+    }
+}
+function renderAssignments(assigns) {
+    const container = document.getElementById('assigned-devices');
+    const items = [
+        { key: 'cube', label: 'Куб', icon: '🪣' },
+        { key: 'column', label: 'Колонна', icon: '🗼' },
+        { key: 'water', label: 'Вода', icon: '💧' }
+    ];
+    container.innerHTML = items.map(item => {
+        const addr = assigns[item.key];
+        return `
+            <div class="assigned-item">
+                <span class="assigned-label">${item.icon} ${item.label}</span>
+                <span class="assigned-value">${addr ? formatAddress(addr) : '<span style="color:var(--text-tertiary)">Не назначен</span>'}</span>
+            </div>
+        `;
+    }).join('');
+}
+function formatAddress(addr) {
+    if (!addr || addr.includes(':')) return addr || 'N/A';
+    return addr.match(/.{1,2}/g).join(':').toUpperCase();
+}
+// ФУНКЦИИ КАЛИБРОВКИ НАПРЯЖЕНИЯ
+async function loadVoltageCalibration() {
+    try {
+        const data = await apiGet(API.VOLTAGE_GET);
+        if (data.coefficient !== undefined) {
+            state.voltageCalibration.coefficient = parseFloat(data.coefficient);
+            document.getElementById('voltage-coeff-input').value = state.voltageCalibration.coefficient.toFixed(6);
+            showMessage('Коэффициент загружен', 'success', 'calibration-status');
+        }
+    } catch (e) {
+        console.error('Ошибка загрузки коэффициента:', e);
+        showMessage('Ошибка загрузки', 'error', 'calibration-status');
+    }
+}
+async function measureVoltage() {
+    const btn = document.getElementById('measure-voltage-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span><span>Измерение...</span>';
+    
+    try {
+        const coeffInput = document.getElementById('voltage-coeff-input');
+        const coeff = parseFloat(coeffInput.value) || 1.0;
+
+        const data = await apiGet(`${API.VOLTAGE_MEASURE}?coeff=${coeff}`);
+        state.voltageCalibration.measured = parseFloat(data.voltage) || 0.0;
+        state.voltageCalibration.raw = parseFloat(data.raw) || 0.0;
+        
+        document.getElementById('voltage-measured-value').textContent = 
+            `${state.voltageCalibration.measured.toFixed(3)} В`;
+        document.getElementById('voltage-raw-value').textContent = 
+            `Сырое значение: ${state.voltageCalibration.raw.toFixed(1)}`;
+        
+        showMessage('Измерение завершено', 'success', 'calibration-status');
+    } catch (e) {
+        console.error('Ошибка измерения:', e);
+        showMessage('Ошибка измерения', 'error', 'calibration-status');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>📊</span><span>Измерить</span>';
+    }
+}
+async function applyCalibrationCoefficient() {
+    const input = document.getElementById('voltage-coeff-input');
+    const coeff = parseFloat(input.value);
+    
+    if (isNaN(coeff) || coeff <= 0) {
+        showMessage('Некорректный коэффициент', 'error', 'calibration-status');
+        return;
+    }
+    
+    const btn = document.getElementById('apply-coeff-btn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span>';
+    
+    try {
+        await apiPost(API.VOLTAGE_SET, { coefficient: coeff });
+        state.voltageCalibration.coefficient = coeff;
+        showMessage('Коэффициент применен', 'success', 'calibration-status');
+        
+        // Обновляем отображение напряжения на главной вкладке
+        setTimeout(() => {
+            const statusEl = document.getElementById('calibration-status');
+            if (statusEl.textContent === 'Коэффициент применен') {
+                statusEl.textContent = '';
+            }
+        }, 3000);
+    } catch (e) {
+        console.error('Ошибка сохранения коэффициента:', e);
+        showMessage('Ошибка сохранения', 'error', 'calibration-status');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>✓</span>';
+        setTimeout(() => {
+            btn.innerHTML = '<span>💾</span>';
+        }, 2000);
+    }
+}
+function updateCoefficientInput() {
+    const input = document.getElementById('voltage-coeff-input');
+    const coeff = parseFloat(input.value);
+    
+    if (!isNaN(coeff) && Math.abs(coeff - state.voltageCalibration.coefficient) > 0.0001) {
+        input.classList.add('changed');
+        document.getElementById('apply-coeff-btn').classList.add('primary');
+    } else {
+        input.classList.remove('changed');
+        document.getElementById('apply-coeff-btn').classList.remove('primary');
+    }
+}
+    </script>
+</body>
+</html>
